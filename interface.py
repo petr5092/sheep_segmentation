@@ -7,7 +7,8 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from editor import PolygonEditor
 from project import Project
-from export import export_coco
+from export import export_coco, export_yolo, export_visualizations
+from gallery import AnnotationGallery
 from video_import import import_video
 
 STATUSES = {'new': 'Новый', 'draft': 'Черновик', 'accepted': 'Принят', 'negative': 'Нет овец'}
@@ -56,7 +57,7 @@ class Application:
         menu = tk.Menu(root)
         root.configure(menu=menu)
         for title, commands in (
-            ('Файл', [('Создать из фотографий…', self.create_project), ('Открыть проект…', self.open_project), ('Открыть видео…', self.open_video), ('Сохранить черновик', lambda: self.save('draft')), ('Экспорт COCO…', self.export), ('Выход', self.close)]),
+            ('Файл', [('Создать из фотографий…', self.create_project), ('Открыть проект…', self.open_project), ('Открыть видео…', self.open_video), ('Сохранить черновик', lambda: self.save('draft')), ('Просмотр разметки', self.open_gallery), ('Экспорт COCO…', lambda: self.export('COCO')), ('Экспорт YOLO Segmentation…', lambda: self.export('YOLO Segmentation')), ('Экспорт PNG с разметкой…', lambda: self.export('PNG с разметкой')), ('Выход', self.close)]),
             ('Правка', [('Создать полигон (W)', lambda: self.set_mode('draw')), ('Редактировать (E)', lambda: self.set_mode('select')), ('Отменить вершину (Ctrl+Z)', lambda: self.editor.undo_point()), ('Удалить маску (Delete)', lambda: self.editor.delete_selected())]),
             ('Вид', [('Вписать фотографию', lambda: self.editor.reset_view()), ('Увеличить', lambda: self.editor.zoom_by(1.2)), ('Уменьшить', lambda: self.editor.zoom_by(1 / 1.2))]),
             ('Помощь', [('Управление', self.show_help)])):
@@ -140,7 +141,10 @@ class Application:
         actions.grid(row=6, column=0, sticky='ew')
         ttk.Button(actions, text='Принять кадр', style='Accent.TButton', command=lambda: self.save('accepted')).pack(side='left', fill='x', expand=True)
         ttk.Button(actions, text='Нет овец', command=self.negative).pack(side='left', padx=(4, 0))
-        ttk.Button(right, text='Экспорт COCO…', command=self.export).grid(row=7, column=0, sticky='ew', pady=(5, 0))
+        ttk.Button(right, text='Просмотр разметки', style='Accent.TButton', command=self.open_gallery).grid(row=7, column=0, sticky='ew', pady=(5, 0))
+        self.export_format = tk.StringVar(value='COCO')
+        ttk.Combobox(right, textvariable=self.export_format, values=('COCO', 'YOLO Segmentation', 'PNG с разметкой'), state='readonly', width=20).grid(row=8, column=0, sticky='ew', pady=(5, 3))
+        ttk.Button(right, text='Экспорт…', command=self.export).grid(row=9, column=0, sticky='ew')
         root.bind('<Control-s>', lambda e: self.shortcut(lambda: self.save('draft')))
         root.bind('<Control-Return>', lambda e: self.shortcut(lambda: self.save('accepted')))
         self.editor.canvas.bind('<Control-Return>', lambda e: self.shortcut(lambda: self.save('accepted')))
@@ -480,11 +484,12 @@ class Application:
         except Exception as exc:
             self.restore_selection()
             messagebox.showerror('Не удалось открыть кадр', str(exc), parent=self.root)
-            return
+            return False
         self.index, self.dirty = target, False
         self.restore_selection()
         self.update_caption()
         self.status(f'{frame_context(self.project.frames[target])} · {STATUSES[self.project.frames[target]["status"]]}')
+        return True
 
     def navigate(self, step):
         if self._importing:
@@ -540,22 +545,53 @@ class Application:
         self.progress.configure(maximum=len(self.project.frames), value=completed)
         self.progress_label.configure(text=f'Готово: {completed} / {len(self.project.frames)} кадров')
 
-    def export(self):
+    def open_gallery(self):
+        if self._importing:
+            return
+        if self.project is None:
+            self.status('Сначала создайте или откройте проект.')
+            return
+        if not self.confirm_leave():
+            return
+        try:
+            # The gallery is a saved snapshot, never an in-progress contour.
+            snapshot = Project.open(self.project.root)
+            self.gallery = AnnotationGallery(self.root, snapshot, self.edit_gallery_frame, initial_index=self.index)
+        except Exception as exc:
+            messagebox.showerror('Не удалось открыть просмотр разметки', str(exc), parent=self.root)
+
+    def edit_gallery_frame(self, index):
+        # Changes were confirmed before opening the modal gallery.
+        if self.load_frame(index):
+            self.set_mode('select')
+            self.editor.canvas.focus_set()
+            return True
+        return False
+
+    def export(self, format_name=None):
         if self._importing:
             return
         if self.project is None:
             self.status('Сначала создайте или откройте проект.')
             return
         if self.dirty:
-            messagebox.showinfo('Сначала сохраните кадр', 'Сохраните изменения или завершите текущую разметку перед экспортом. В экспорт попадут только принятые кадры и кадры «Нет овец».', parent=self.root)
+            messagebox.showinfo('Сначала сохраните кадр', 'Сохраните изменения или завершите текущую разметку перед экспортом.', parent=self.root)
             return
+        name = format_name or self.export_format.get()
+        exporters = {'COCO': export_coco, 'YOLO Segmentation': export_yolo, 'PNG с разметкой': export_visualizations}
         try:
-            path, frames, masks = export_coco(self.project)
+            path, frames, masks = exporters[name](self.project)
         except Exception as exc:
-            messagebox.showerror('Не удалось экспортировать COCO', str(exc), parent=self.root)
+            messagebox.showerror(f'Не удалось экспортировать {name}', str(exc), parent=self.root)
             return
-        messagebox.showinfo('COCO готов', f'Папка экспорта:\n{path}\n\nКадров: {frames}\nМасок овец: {masks}\n\nЧерновики и новые кадры не включены.', parent=self.root)
-        self.status(f'Экспорт COCO: {path} · {frames} кадров, {masks} масок')
+        if name == 'YOLO Segmentation':
+            note = 'train и val совпадают для проверки формата. Для оценки качества нужна отдельная выборка.'
+        elif name == 'PNG с разметкой':
+            note = 'Включены принятые кадры и сохранённые черновики с масками.'
+        else:
+            note = 'Черновики и новые кадры не включены.'
+        messagebox.showinfo(f'{name} готов', f'Папка экспорта:\n{path}\n\nКадров: {frames}\nМасок овец: {masks}\n\n{note}', parent=self.root)
+        self.status(f'Экспорт {name}: {path} · {frames} кадров, {masks} масок')
 
     def close(self):
         if self._importing:

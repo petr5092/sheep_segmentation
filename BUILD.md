@@ -16,7 +16,7 @@
 
 Используется штатный `w64.exe` из distlib 0.4.2, поставляемого внутри локального pip, вместе с `LICENSE.txt`. SHA256 `w64.exe` равен `7a319ffaba23a017d7b1e18ba726ba6c54c53d6446db55f92af53c279894f8ad`.
 
-В корне проекта должны присутствовать `main.py`, `editor.py`, `images.py`, `project.py`, `interface.py`, `export.py`, `video_import.py` и пользовательский `README.md`. Файл `tools/launcher-LICENSE.txt` включается в каталог `licenses` дистрибутива вместе с лицензией distlib. Лицензии runtime, Pillow и PyAV сохраняются в их исходных каталогах.
+В корне проекта должны присутствовать `main.py`, `editor.py`, `images.py`, `project.py`, `interface.py`, `export.py`, `video_import.py`, `gallery.py` и пользовательский `README.md`. Файл `tools/launcher-LICENSE.txt` включается в каталог `licenses` дистрибутива вместе с лицензией distlib. Лицензии runtime, Pillow и PyAV сохраняются в их исходных каталогах.
 
 ## Команда
 
