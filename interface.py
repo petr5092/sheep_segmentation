@@ -31,100 +31,228 @@ def frame_context(frame):
 
 class Application:
     def __init__(self, root):
-        self.root = root
-        self.project = None
-        self.index = None
-        self.dirty = False
-        self.loading = False
-        self._importing = False
-        root.title('Sheep Segmentation · Разметка овец')
-        width = min(1280, max(960, root.winfo_screenwidth() - 70))
-        height = min(820, max(620, root.winfo_screenheight() - 100))
-        root.geometry(f'{width}x{height}')
+        self.root, self.project, self.index = root, None, None
+        self.dirty = self.loading = self._importing = False
+        self._syncing_objects = False
+        self._icons = []
+        root.title('Sheep Segmentation')
+        root.geometry(f'{min(1280, max(960, root.winfo_screenwidth() - 70))}x{min(820, max(620, root.winfo_screenheight() - 100))}')
         root.minsize(960, 620)
-        root.configure(background='#f5f8f6')
+        root.configure(background='#f4f6f5')
         root.protocol('WM_DELETE_WINDOW', self.close)
         style = ttk.Style(root)
         style.theme_use('clam')
-        style.configure('.', font=('Segoe UI', 10), background='#f5f8f6', foreground='#203b2c')
-        style.configure('TButton', padding=(12, 8), background='#e7eee9', borderwidth=0)
+        style.configure('.', font=('Segoe UI', 10), background='#f4f6f5', foreground='#263b30')
+        style.configure('TButton', padding=(8, 5), background='#e7ece9', borderwidth=0)
         style.map('TButton', background=[('active', '#d2e7d9')])
+        style.configure('Tool.TButton', font=('Segoe UI', 9), padding=(3, 4), anchor='center')
+        style.configure('Active.Tool.TButton', background='#cdebd7')
         style.configure('Accent.TButton', background='#15803d', foreground='white')
         style.map('Accent.TButton', background=[('active', '#166534')], foreground=[('active', 'white')])
-        style.configure('Title.TLabel', font=('Segoe UI', 19, 'bold'))
-        style.configure('Treeview', background='white', fieldbackground='white', rowheight=31, borderwidth=0)
-        style.configure('Treeview.Heading', font=('Segoe UI', 10, 'bold'), padding=7)
-        style.map('Treeview', background=[('selected', '#d7efdf')], foreground=[('selected', '#14532d')])
+        style.configure('Treeview', background='white', fieldbackground='white', rowheight=25, borderwidth=0)
+        style.configure('Treeview.Heading', font=('Segoe UI', 9, 'bold'), padding=4)
+        style.map('Treeview', background=[('selected', '#cce8d6')], foreground=[('selected', '#14532d')])
         style.configure('Horizontal.TProgressbar', background='#16a34a', troughcolor='#e1e9e4', borderwidth=0)
-        header = ttk.Frame(root, padding=(18, 10))
-        header.pack(fill='x')
-        ttk.Label(header, text='Sheep Segmentation', style='Title.TLabel').pack(side='left')
-        ttk.Button(header, text='Открыть видео', command=self.open_video).pack(side='right', padx=(8, 0))
-        ttk.Button(header, text='Открыть проект', command=self.open_project).pack(side='right', padx=(8, 0))
-        ttk.Button(header, text='Создать проект', command=self.create_project, style='Accent.TButton').pack(side='right')
-        self.project_label = ttk.Label(root, text='Локальная разметка · одна овца — одна маска', padding=(18, 0, 18, 8))
+        menu = tk.Menu(root)
+        root.configure(menu=menu)
+        for title, commands in (
+            ('Файл', [('Создать из фотографий…', self.create_project), ('Открыть проект…', self.open_project), ('Открыть видео…', self.open_video), ('Сохранить черновик', lambda: self.save('draft')), ('Экспорт COCO…', self.export), ('Выход', self.close)]),
+            ('Правка', [('Создать полигон (W)', lambda: self.set_mode('draw')), ('Редактировать (E)', lambda: self.set_mode('select')), ('Отменить вершину (Ctrl+Z)', lambda: self.editor.undo_point()), ('Удалить маску (Delete)', lambda: self.editor.delete_selected())]),
+            ('Вид', [('Вписать фотографию', lambda: self.editor.reset_view()), ('Увеличить', lambda: self.editor.zoom_by(1.2)), ('Уменьшить', lambda: self.editor.zoom_by(1 / 1.2))]),
+            ('Помощь', [('Управление', self.show_help)])):
+            submenu = tk.Menu(menu, tearoff=False)
+            for label, command in commands:
+                submenu.add_command(label=label, command=command)
+            menu.add_cascade(label=title, menu=submenu)
+        self.message = tk.StringVar(value='Меню Файл: открыть проект, создать из фотографий или открыть видео.')
+        bottom = ttk.Frame(root, padding=(8, 4))
+        bottom.pack(side='bottom', fill='x')
+        self.frame_label = ttk.Label(bottom, text='', width=22, anchor='e')
+        self.frame_label.pack(side='right')
+        ttk.Label(bottom, textvariable=self.message, width=1, anchor='w').pack(side='left', fill='x', expand=True)
+        body = ttk.Frame(root, padding=5)
+        body.pack(fill='both', expand=True)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        tools = ttk.Frame(body)
+        tools.grid(row=0, column=0, sticky='ns', padx=(0, 5))
+        self.mode = tk.StringVar(value='draw')
+        for text, icon, command, attribute in (
+            ('Открыть', 'open', self.open_project, None),
+            ('Сохранить', 'save', lambda: self.save('draft'), None),
+            ('Назад', 'left', lambda: self.navigate(-1), None),
+            ('Вперёд', 'right', lambda: self.navigate(1), None),
+            ('Полигон W', 'polygon', lambda: self.set_mode('draw'), 'draw_button'),
+            ('Правка E', 'edit', lambda: self.set_mode('select'), 'select_button'),
+            ('↶ Точка', 'undo', lambda: self.editor.undo_point(), 'undo_button'),
+            ('Удалить', 'delete', lambda: self.editor.delete_selected(), None),
+            ('Вписать', 'fit', lambda: self.editor.reset_view(), None)):
+            image = self.make_icon(icon)
+            button = ttk.Button(tools, text=text, image=image, compound='top', width=10, style='Tool.TButton', command=command)
+            button.pack(fill='x', pady=(0, 3))
+            if attribute:
+                setattr(self, attribute, button)
+        center = ttk.Frame(body)
+        center.grid(row=0, column=1, sticky='nsew')
+        self.project_label = ttk.Label(center, text='Одна овца — один полигон', width=20, padding=(5, 3))
         self.project_label.pack(fill='x')
-        body = ttk.Panedwindow(root, orient='horizontal')
-        sidebar = ttk.Frame(body, padding=(0, 0, 12, 0))
-        body.add(sidebar, weight=0)
-        ttk.Label(sidebar, text='КАДРЫ', font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 9))
-        files = ttk.Frame(sidebar)
+        self.editor = PolygonEditor(center, self.changed, self.status, on_selection=self.sync_objects)
+        self.editor.canvas.configure(width=320, height=180)
+        self.editor.pack(fill='both', expand=True)
+        right = ttk.Frame(body, width=250, padding=(7, 0, 0, 0))
+        right.grid(row=0, column=2, sticky='nsew')
+        right.columnconfigure(0, weight=1)
+        right.rowconfigure(1, weight=1)
+        right.rowconfigure(3, weight=2)
+        ttk.Label(right, text='КЛАСС   ● Овца', font=('Segoe UI', 10, 'bold'), padding=(4, 6)).grid(row=0, column=0, sticky='ew')
+        object_panel = ttk.Frame(right)
+        object_panel.grid(row=1, column=0, sticky='nsew')
+        self.objects = ttk.Treeview(object_panel, columns=('visible', 'name'), show='headings', selectmode='browse', height=5)
+        self.objects.heading('visible', text='✓')
+        self.objects.heading('name', text='Объекты')
+        self.objects.column('visible', width=30, minwidth=30, stretch=False, anchor='center')
+        self.objects.column('name', width=175, minwidth=90)
+        object_scroll = ttk.Scrollbar(object_panel, orient='vertical', command=self.objects.yview)
+        self.objects.configure(yscrollcommand=object_scroll.set)
+        self.objects.pack(side='left', fill='both', expand=True)
+        object_scroll.pack(side='right', fill='y')
+        self.objects.bind('<<TreeviewSelect>>', self.select_object)
+        self.objects.bind('<Button-1>', self.object_click)
+        self.objects.bind('<space>', self.object_visibility)
+        ttk.Label(right, text='КАДРЫ', font=('Segoe UI', 9, 'bold'), padding=(4, 7)).grid(row=2, column=0, sticky='ew')
+        files = ttk.Frame(right)
+        files.grid(row=3, column=0, sticky='nsew')
         self.tree = ttk.Treeview(files, columns=('name', 'status'), show='headings', selectmode='browse', height=6)
         self.tree.heading('name', text='Файл')
         self.tree.heading('status', text='Статус')
-        self.tree.column('name', width=165, minwidth=80)
-        self.tree.column('status', width=94, minwidth=70, stretch=False)
+        self.tree.column('name', width=135, minwidth=65)
+        self.tree.column('status', width=78, minwidth=70, stretch=False)
         scroll = ttk.Scrollbar(files, orient='vertical', command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.pack(side='left', fill='both', expand=True)
         scroll.pack(side='right', fill='y')
         self.tree.bind('<<TreeviewSelect>>', self.select_frame)
-        self.progress_label = ttk.Label(sidebar, text='Нет проекта')
-        self.progress_label.pack(anchor='w', pady=(8, 4))
-        self.progress = ttk.Progressbar(sidebar)
-        self.progress.pack(fill='x')
-        ttk.Button(sidebar, text='Экспорт COCO…', command=self.export).pack(fill='x', pady=(8, 0))
-        files.pack(fill='both', expand=True)
-        center = ttk.Frame(body)
-        body.add(center, weight=1)
-        toolbar = ttk.Frame(center)
-        toolbar.pack(fill='x', pady=(0, 5))
-        modes = ttk.Frame(toolbar)
-        modes.pack(fill='x', pady=(0, 4))
-        tools = ttk.Frame(toolbar)
-        tools.pack(fill='x')
-        self.mode = tk.StringVar(value='draw')
-        ttk.Radiobutton(modes, text='Рисовать', variable=self.mode, value='draw', command=self.change_mode).pack(side='left', padx=(0, 10))
-        ttk.Radiobutton(modes, text='Выбрать / вершины', variable=self.mode, value='select', command=self.change_mode).pack(side='left')
-        ttk.Button(tools, text='Удалить маску', command=lambda: self.editor.delete_selected()).pack(side='left')
-        ttk.Button(tools, text='Сброс вида', command=lambda: self.editor.reset_view()).pack(side='left', padx=6)
-        self.undo_button = ttk.Button(tools, text='↶ Точка', command=lambda: self.editor.undo_point())
-        self.undo_button.pack(side='left', padx=8)
-        self.editor = PolygonEditor(center, self.changed, self.status)
-        self.editor.canvas.configure(width=320, height=180)
-        ttk.Label(center, text='Точки → Enter / первая точка: замкнуть · Backspace: отменить точку · Esc: отменить контур\nКолесо: масштаб · правая / средняя кнопка: перемещение · выбор маски → перетаскивание вершин', wraplength=540, padding=(0, 5)).pack(fill='x')
-        self.editor.pack(fill='both', expand=True)
-        actions = ttk.Frame(root, padding=(18, 7))
-        actions.pack(side='bottom', fill='x')
-        navigation = ttk.Frame(actions)
-        navigation.pack(fill='x', pady=(0, 5))
-        saving = ttk.Frame(actions)
-        saving.pack(fill='x')
-        ttk.Button(navigation, text='← Назад', command=lambda: self.navigate(-1)).pack(side='left')
-        ttk.Button(navigation, text='Вперёд →', command=lambda: self.navigate(1)).pack(side='left', padx=6)
-        self.frame_label = ttk.Label(navigation, text='')
-        self.frame_label.pack(side='left', padx=10)
-        ttk.Button(saving, text='Принять кадр', style='Accent.TButton', command=lambda: self.save('accepted')).pack(side='right')
-        ttk.Button(saving, text='Нет овец', command=self.negative).pack(side='right', padx=6)
-        ttk.Button(saving, text='Сохранить черновик', command=lambda: self.save('draft')).pack(side='right')
-        self.message = tk.StringVar(value='Создайте проект из папки JPEG/PNG или откройте существующий.')
-        ttk.Label(root, textvariable=self.message, padding=(18, 5), relief='flat', wraplength=880).pack(side='bottom', fill='x')
-        # Pack flexible content last so fixed actions always receive their space.
-        body.pack(fill='both', expand=True, padx=18)
-        root.bind('<Control-s>', lambda e: self.save('draft'))
-        root.bind('<Control-Return>', lambda e: self.save('accepted'))
+        self.progress_label = ttk.Label(right, text='Нет проекта', padding=(0, 5))
+        self.progress_label.grid(row=4, column=0, sticky='ew')
+        self.progress = ttk.Progressbar(right)
+        self.progress.grid(row=5, column=0, sticky='ew', pady=(0, 6))
+        actions = ttk.Frame(right)
+        actions.grid(row=6, column=0, sticky='ew')
+        ttk.Button(actions, text='Принять кадр', style='Accent.TButton', command=lambda: self.save('accepted')).pack(side='left', fill='x', expand=True)
+        ttk.Button(actions, text='Нет овец', command=self.negative).pack(side='left', padx=(4, 0))
+        ttk.Button(right, text='Экспорт COCO…', command=self.export).grid(row=7, column=0, sticky='ew', pady=(5, 0))
+        root.bind('<Control-s>', lambda e: self.shortcut(lambda: self.save('draft')))
+        root.bind('<Control-Return>', lambda e: self.shortcut(lambda: self.save('accepted')))
+        self.editor.canvas.bind('<Control-Return>', lambda e: self.shortcut(lambda: self.save('accepted')))
         root.bind('<Alt-Left>', lambda e: self.navigate(-1))
         root.bind('<Alt-Right>', lambda e: self.navigate(1))
+        for sequence, command in (('<Key-w>', lambda: self.set_mode('draw')), ('<Key-e>', lambda: self.set_mode('select')), ('<Control-z>', lambda: self.editor.undo_point())):
+            root.bind(sequence, lambda e, command=command: self.shortcut(command))
+        for sequence, command in (('<Return>', self.editor.close_polygon), ('<Escape>', self.editor.cancel_polygon), ('<Delete>', self.editor.delete_selected), ('<BackSpace>', self.editor.undo_point)):
+            root.bind(sequence, lambda e, command=command: self.shortcut(command) if e.widget is not self.editor.canvas else None)
+        for sequence, command in (('<Key-Cyrillic_tse>', lambda: self.set_mode('draw')), ('<Key-Cyrillic_u>', lambda: self.set_mode('select')), ('<Control-Cyrillic_ya>', self.editor.undo_point)):
+            root.bind(sequence, lambda e, command=command: self.shortcut(command))
+        self.sync_objects()
+
+    def make_icon(self, name):
+        """Small pixel drawings, independent of platform icon fonts and files."""
+        paths = {
+            'open': [[(2, 5), (8, 5), (10, 7), (20, 7), (18, 19), (2, 19), (2, 5)]],
+            'save': [[(3, 3), (18, 3), (21, 6), (21, 21), (3, 21), (3, 3)], [(7, 3), (7, 10), (16, 10), (16, 3)], [(7, 21), (7, 15), (17, 15), (17, 21)]],
+            'left': [[(17, 4), (7, 12), (17, 20)]],
+            'right': [[(7, 4), (17, 12), (7, 20)]],
+            'polygon': [[(4, 19), (8, 4), (20, 9), (17, 20), (4, 19)]],
+            'edit': [[(4, 20), (7, 14), (17, 4), (21, 8), (11, 18), (4, 20)]],
+            'undo': [[(8, 5), (3, 10), (8, 14)], [(3, 10), (15, 10), (20, 14), (19, 19)]],
+            'delete': [[(5, 6), (19, 6)], [(9, 3), (15, 3)], [(7, 8), (8, 21), (17, 21), (18, 8)], [(11, 10), (11, 18)], [(14, 10), (14, 18)]],
+            'fit': [[(3, 9), (3, 3), (9, 3)], [(15, 3), (21, 3), (21, 9)], [(21, 15), (21, 21), (15, 21)], [(9, 21), (3, 21), (3, 15)]]}
+        icon = tk.PhotoImage(master=self.root, width=24, height=24)
+        for path in paths[name]:
+            for (x1, y1), (x2, y2) in zip(path, path[1:]):
+                steps = max(abs(x2 - x1), abs(y2 - y1))
+                for step in range(steps + 1):
+                    x, y = round(x1 + (x2 - x1) * step / steps), round(y1 + (y2 - y1) * step / steps)
+                    icon.put('#326249', to=(x, y, x + 2, y + 2))
+        self._icons.append(icon)
+        return icon
+
+    def shortcut(self, command):
+        if not self._importing:
+            command()
+        return 'break'
+
+    def set_mode(self, mode):
+        self.mode.set(mode)
+        self.change_mode()
+
+    def show_help(self):
+        messagebox.showinfo('Управление', 'Файл → создать из фотографий, открыть видео или проект.\nW / Ц — создать полигон. E / У — редактировать.\nEnter или первая вершина — замкнуть.\nCtrl+Z / Backspace — отменить вершину. Esc — отменить контур.\nКлик по ребру — вставить вершину. Shift+клик — удалить вершину.\nDelete — удалить выбранную овцу. Ctrl+S — черновик.\nCtrl+Enter — принять кадр.\nКолесо — масштаб. Правая / средняя кнопка — перемещение.\nГалка в списке объектов — временная видимость маски.', parent=self.root)
+
+    def sync_objects(self):
+        if not hasattr(self, 'editor') or not hasattr(self, 'objects'):
+            return
+        self._syncing_objects = True
+        try:
+            expected = tuple(str(i) for i in range(len(self.editor.polygons)))
+            for item in self.objects.get_children():
+                if item not in expected:
+                    self.objects.delete(item)
+            for i, item in enumerate(expected):
+                values = ('☐' if i in self.editor.hidden else '☑', f'Овца {i + 1:03d}')
+                if self.objects.exists(item):
+                    if tuple(self.objects.item(item, 'values')) != values:
+                        self.objects.item(item, values=values)
+                else:
+                    self.objects.insert('', 'end', iid=item, values=values)
+            selection = () if self.editor.selected is None else (str(self.editor.selected),)
+            if self.objects.selection() != selection:
+                self.objects.selection_set(selection)
+                if selection:
+                    self.objects.see(selection[0])
+            self.mode.set(self.editor.mode)
+            self.undo_button.configure(state='normal' if self.editor.mode == 'draw' else 'disabled')
+            self.draw_button.configure(style='Active.Tool.TButton' if self.editor.mode == 'draw' else 'Tool.TButton')
+            self.select_button.configure(style='Active.Tool.TButton' if self.editor.mode == 'select' else 'Tool.TButton')
+        finally:
+            self._syncing_objects = False
+
+    def select_object(self, event=None):
+        if self._syncing_objects or self._importing:
+            return
+        selection = self.objects.selection()
+        if not selection:
+            return
+        index = int(selection[0])
+        if self.editor.selected == index:
+            return
+        if self.editor.pending:
+            self.status('Сначала замкните контур (Enter) или отмените его (Esc).')
+            self.sync_objects()
+            return
+        self.set_mode('select')
+        self.editor.select_polygon(index)
+
+    def object_click(self, event):
+        if self._importing:
+            return 'break'
+        item = self.objects.identify_row(event.y)
+        if not item:
+            return
+        if self.editor.pending:
+            self.status('Сначала замкните контур (Enter) или отмените его (Esc).')
+            return 'break'
+        if self.objects.identify_column(event.x) == '#1':
+            self.editor.toggle_visibility(int(item))
+            return 'break'
+        # Selecting the already highlighted row must also switch to edit mode.
+        self.set_mode('select')
+        self.editor.select_polygon(int(item))
+        return 'break'
+
+    def object_visibility(self, event=None):
+        if self.objects.selection() and not self.editor.pending and not self._importing:
+            self.editor.toggle_visibility(int(self.objects.selection()[0]))
+        return 'break'
 
     def status(self, text):
         self.message.set(text)
@@ -132,6 +260,7 @@ class Application:
     def changed(self):
         self.dirty = True
         self.update_caption()
+        self.sync_objects()
         self.status('Есть несохранённые изменения. Ctrl+S — сохранить черновик.')
 
     def update_caption(self):
@@ -141,9 +270,15 @@ class Application:
             self.root.title(f'{"* " if self.dirty else ""}{name} · Sheep Segmentation')
 
     def change_mode(self):
+        if self._importing:
+            return
+        if self.mode.get() == 'select' and self.editor.pending:
+            self.mode.set(self.editor.mode)
+            self.status('Сначала замкните контур (Enter) или отмените его (Esc).')
+            return
         self.editor.set_mode(self.mode.get())
-        self.undo_button.configure(state='normal' if self.mode.get() == 'draw' else 'disabled')
-        self.status('Выберите маску и перетащите её вершину.' if self.mode.get() == 'select' else 'Обведите одну овцу точками. Enter замыкает контур.')
+        self.sync_objects()
+        self.status('Выберите маску или вершину.' if self.mode.get() == 'select' else 'Обведите овцу точками. Enter — замкнуть контур.')
 
     def confirm_leave(self):
         if not self.dirty:
@@ -395,6 +530,9 @@ class Application:
         self.editor.polygons, self.editor.pending, self.editor.selected = [], [], None
         if not self.save('negative'):
             self.editor.polygons, self.editor.pending, self.editor.selected = polygons, pending, selected
+        else:
+            self.editor.hidden.clear()
+        self.sync_objects()
         self.editor.redraw()
 
     def update_progress(self):

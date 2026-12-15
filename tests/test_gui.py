@@ -122,6 +122,61 @@ class GuiWorkflowTest(unittest.TestCase):
         self.assertEqual(app.index, 0)
         self.dialogs['showerror'].assert_called_once()
 
+    def test_object_list_selection_visibility_and_navigation(self):
+        app, editor = self.app, self.app.editor
+        self.draw()
+        for point in ((300, 150), (440, 150), (380, 280)):
+            self.click(point)
+        editor.close_polygon()
+        self.root.update()
+        self.assertEqual(app.objects.get_children(), ('0', '1'))
+        self.assertEqual(app.objects.item('1', 'values')[1], 'Овца 002')
+        app.set_mode('select')
+        self.click((170, 180))
+        self.assertEqual(app.objects.selection(), ('0',))
+        app.objects.selection_set('1')
+        self.root.update()
+        self.assertEqual(editor.selected, 1)
+        self.assertEqual(editor.mode, 'select')
+        # A checkbox click changes visibility, never the annotation data.
+        polygons = [list(poly) for poly in editor.polygons]
+        x, y, width, height = app.objects.bbox('1', 'visible')
+        app.object_click(SimpleNamespace(x=x + width // 2, y=y + height // 2))
+        self.assertIn(1, editor.hidden)
+        self.assertEqual(editor.polygons, polygons)
+        self.assertEqual(app.objects.item('1', 'values')[0], '☐')
+        editor.select_polygon(1)
+        self.assertNotIn(1, editor.hidden)
+        self.assertEqual(app.objects.item('1', 'values')[0], '☑')
+        app.set_mode('draw')
+        self.click((100, 140))
+        pending = list(editor.pending)
+        x, y, width, height = app.objects.bbox('0', 'name')
+        app.object_click(SimpleNamespace(x=x + 15, y=y + height // 2))
+        self.assertEqual(editor.pending, pending)
+        self.assertEqual(editor.mode, 'draw')
+        editor.cancel_polygon()
+        app.set_mode('select')
+        editor.select_polygon(1)
+        editor.delete_selected()
+        self.root.update()
+        self.assertEqual(app.objects.get_children(), ('0',))
+        self.assertEqual(len(editor.polygons), 1)
+        editor.toggle_visibility(0)
+        hidden = set(editor.hidden)
+        with patch.object(app.project, 'save', side_effect=OSError('Ошибка записи')):
+            app.negative()
+        self.assertEqual(editor.hidden, hidden)
+        self.assertEqual(len(editor.polygons), 1)
+        self.assertEqual(app.objects.get_children(), ('0',))
+        app.negative()
+        self.assertEqual(editor.hidden, set())
+        self.assertEqual(app.objects.get_children(), ())
+        app.navigate(1)
+        self.assertEqual(app.index, 1)
+        self.assertEqual(app.objects.get_children(), ())
+        self.assertEqual(editor.hidden, set())
+
     def test_edit_save_reopen_export(self):
         app, editor = self.app, self.app.editor
         # All lower actions remain reachable at a 1366x768 laptop-sized viewport.
