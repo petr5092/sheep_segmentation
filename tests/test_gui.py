@@ -1,5 +1,6 @@
 """Tk integration smoke test; requires Pillow and a usable graphical display."""
 import tempfile
+import time
 import tkinter as tk
 import unittest
 from pathlib import Path
@@ -51,6 +52,76 @@ class GuiWorkflowTest(unittest.TestCase):
         self.app.editor.close_polygon()
         self.assertEqual(len(self.app.editor.polygons), 1)
 
+    def wait_import(self):
+        deadline = time.monotonic() + 4
+        while self.app._importing and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.01)
+        self.assertFalse(self.app._importing, 'Импорт не завершился через очередь Tk')
+
+    def test_video_import_attaches_project(self):
+        app = self.app
+        video = self.folder / 'clip.mp4'
+        target = self.folder / 'from_video'
+        imported = Project.create(self.folder / 'source', target, 512)
+        for index, frame in enumerate(imported.frames):
+            frame['video'] = {'name': video.name, 'timestamp_ms': 1001 + index * 500,
+                              'frame_index': 30 + index * 15, 'rotation_degrees': 0}
+        def fake_import(source, root, size, interval, progress, cancelled):
+            self.assertEqual((source, root, size, interval), (video, target, 512, 0.5))
+            self.assertFalse(cancelled())
+            progress(3, 1.0)
+            return imported
+        with patch('interface.filedialog.askopenfilename', return_value=str(video)), \
+             patch('interface.filedialog.askdirectory', return_value=str(target)), \
+             patch('interface.simpledialog.askstring', return_value='0,5'), \
+             patch('interface.simpledialog.askinteger', return_value=512), \
+             patch('interface.import_video', side_effect=fake_import) as importer:
+            app.open_video()
+            self.assertTrue(app._importing)
+            app.open_video()  # A second launch is ignored while the modal import runs.
+            self.wait_import()
+            importer.assert_called_once()
+        self.assertIs(app.project, imported)
+        self.assertEqual(app.index, 0)
+        self.assertEqual(app.tree.selection(), ('0',))
+        self.assertFalse(app.dirty)
+        self.assertIsNone(self.root.grab_current())
+        self.assertEqual(app.tree.item('0', 'values')[0], '00:00:01.001')
+        self.assertIn('clip.mp4 · 00:00:01.001', app.message.get())
+        app.navigate(1)
+        self.assertEqual(app.tree.item('1', 'values')[0], '00:00:01.501')
+        self.assertIn('clip.mp4 · 00:00:01.501', app.message.get())
+        self.assertTrue(app.save('draft'))
+        self.assertEqual(app.tree.item('1', 'values')[0], '00:00:01.501')
+        self.assertIn('clip.mp4 · 00:00:01.501', app.message.get())
+        self.dialogs['showerror'].assert_not_called()
+
+    def test_video_cancel_and_error_preserve_project(self):
+        app, previous = self.app, self.app.project
+        def cancelled_import(source, root, size, interval, progress, cancelled):
+            progress(1, 0.0)
+            deadline = time.monotonic() + 2
+            while not cancelled() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            if cancelled():
+                raise InterruptedError('Импорт отменён')
+            raise RuntimeError('Отмена не получена')
+        with patch('interface.import_video', side_effect=cancelled_import):
+            app._start_video_import(self.folder / 'clip.mov', self.folder / 'unused', 512, 1)
+            app.close()  # Closing during import requests cancellation and keeps Tk alive.
+            self.wait_import()
+        self.assertIs(app.project, previous)
+        self.assertTrue(self.root.winfo_exists())
+        self.assertIn('отменён', app.message.get())
+        self.dialogs['showerror'].assert_not_called()
+        with patch('interface.import_video', side_effect=ValueError('Повреждённое видео')):
+            app._start_video_import(self.folder / 'bad.mp4', self.folder / 'unused', 512, 1)
+            self.wait_import()
+        self.assertIs(app.project, previous)
+        self.assertEqual(app.index, 0)
+        self.dialogs['showerror'].assert_called_once()
+
     def test_edit_save_reopen_export(self):
         app, editor = self.app, self.app.editor
         # All lower actions remain reachable at a 1366x768 laptop-sized viewport.
@@ -81,6 +152,7 @@ class GuiWorkflowTest(unittest.TestCase):
         self.root.geometry('1250x668+0+0')
         self.root.update()
         editor.reset_view()
+        self.assertEqual(app.tree.item('0', 'values')[0], '01.png')
         self.draw()
         app.mode.set('select')
         app.change_mode()

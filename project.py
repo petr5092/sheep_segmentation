@@ -124,6 +124,18 @@ def _validated(polygons, status, bounds):
     return result
 
 
+
+def check_cancelled(callback=None):
+    if callback and callback():
+        raise InterruptedError("Импорт отменён.")
+
+
+def ensure_space(folder: Path, required: int) -> None:
+    # Keep a small reserve for annotations, JSON and filesystem overhead.
+    if shutil.disk_usage(folder).free < required + 64 * 1024 * 1024:
+        raise ValueError("Недостаточно свободного места для импорта кадров (нужен также резерв 64 МБ).")
+
+
 class Project:
     def __init__(self, root: Path, size: int, frames: list[dict]):
         self.root, self.size, self.frames = root.resolve(), size, frames
@@ -144,24 +156,64 @@ class Project:
                          key=lambda p: (p.name.casefold(), p.name))
         if not sources:
             raise ValueError("В исходной папке нет фотографий JPEG или PNG.")
+        records = lambda folder: [{"path": path, "name": path.name} for path in sources]
+        return cls._create_records(root, size, records)
+
+    @classmethod
+    def _create_records(cls, root, size, records_factory, *, cancelled=None, progress=None):
+        """Shared importer; factory may create images only inside its supplied private folder."""
+        root = Path(root).resolve()
+        if type(size) is not int or size not in SIZES:
+            raise ValueError("Размер кадра должен быть 512, 640 или 1024.")
+        if root.exists() and (not root.is_dir() or any(root.iterdir())):
+            raise ValueError("Папка проекта должна быть новой или пустой.")
+        check_cancelled(cancelled)
         root.mkdir(parents=True, exist_ok=True)
-        # Stage all files first; project.json becomes visible only after a complete import.
         stage = Path(tempfile.mkdtemp(prefix=".import-", dir=root))
+        installed = []
         try:
             for name in ("images_original", "images_fixed", "annotations", "exports"):
                 (stage / name).mkdir()
+            records = records_factory(stage / "images_original")
+            check_cancelled(cancelled)
+            if not records:
+                raise ValueError("Не найдено кадров для создания проекта.")
             frames = []
-            for index, src in enumerate(sources):
-                stem = f"{index:06d}"
+            for index, record in enumerate(records):
+                check_cancelled(cancelled)
+                src = record["path"]
+                stem = record.get("stem", f"{index:06d}")
                 original = f"images_original/{stem}{src.suffix.lower()}"
                 fixed, annotation = f"images_fixed/{stem}.png", f"annotations/{stem}.json"
-                metadata = prepare_image(src, stage / original, stage / fixed, size)
-                frames.append({"name": src.name, "original": original, "fixed": fixed,
-                               "annotation": annotation, **metadata})
-                atomic_json(stage / annotation, {"status": "new", "polygons": []})
+                original_path = safe_path(stage, original)
+                extra = 0 if src.resolve() == original_path else src.stat().st_size
+                ensure_space(stage, extra + size * size * 4)
+                metadata = prepare_image(src, original_path, safe_path(stage, fixed), size)
+                frame = {"name": record["name"], "original": original, "fixed": fixed,
+                         "annotation": annotation, **metadata}
+                if "video" in record:
+                    frame["video"] = record["video"]
+                frames.append(frame)
+                atomic_json(safe_path(stage, annotation), {"status": "new", "polygons": []})
+                check_cancelled(cancelled)
+                if progress:
+                    progress(index + 1, record.get("video", {}).get("timestamp_ms", 0) / 1000)
             atomic_json(stage / "project.json", {"version": 1, "size": size, "frames": frames})
+            cls.open(stage)
+            check_cancelled(cancelled)
             for name in ("images_original", "images_fixed", "annotations", "exports", "project.json"):
-                os.replace(stage / name, root / name)
+                destination = root / name
+                if destination.exists() or destination.is_symlink():
+                    raise ValueError("В папке проекта появились посторонние файлы. Импорт остановлен.")
+                os.rename(stage / name, destination)
+                installed.append(destination)
+        except BaseException:
+            for path in reversed(installed):
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink()
+            raise
         finally:
             shutil.rmtree(stage, ignore_errors=True)
         return cls.open(root)
@@ -179,6 +231,15 @@ class Project:
             if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
                 raise ValueError("Повреждены сведения о кадре.")
             frame = dict(raw)
+            if "video" in frame:
+                video = frame["video"]
+                if (not isinstance(video, dict)
+                        or not isinstance(video.get("name"), str) or not video["name"]
+                        or any(char in video["name"] for char in ("/", "\\", ":", "\x00"))
+                        or video["name"] in {".", ".."}
+                        or type(video.get("timestamp_ms")) is not int or video["timestamp_ms"] < 0
+                        or type(video.get("frame_index")) is not int or video["frame_index"] < 0):
+                    raise ValueError("Некорректное происхождение видеокадра в проекте.")
             bounds = frame.get("bounds")
             if (not isinstance(bounds, list) or len(bounds) != 4
                     or any(type(v) is not int for v in bounds)

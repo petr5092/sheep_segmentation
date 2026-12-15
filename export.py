@@ -59,6 +59,8 @@ def export_coco(project: Project) -> tuple[Path, int, int]:
                                "status": frame["status"], "mask_count": len(polygons),
                                "bounds": frame["bounds"], "source_size": frame.get("source_size"),
                                "scale": frame.get("scale"), "offset": frame.get("offset")})
+            if "video" in frame:
+                provenance[-1]["video"] = frame["video"]
         coco = {
             "info": {"description": "Sheep Segmentation", "version": "1.0",
                      "date_created": created.isoformat()},

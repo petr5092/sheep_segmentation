@@ -14,8 +14,9 @@ import zipfile
 
 PYTHON_SHA = '7e10570ab4d0c7b21560f86ddf8b2214f4192a9ec4428c57b8250adab68755cd'
 PILLOW_SHA = '7f84204dee22a783350679a0333981df803dac21a0190d706a50475e361c93f5'
+AV_SHA = '08f65c244f6101d295d0562d7fccec842322c6835559054408d5a07a47b85bd7'
 LAUNCHER_SHA = '7a319ffaba23a017d7b1e18ba726ba6c54c53d6446db55f92af53c279894f8ad'
-MODULES = ('main', 'editor', 'images', 'project', 'interface', 'export')
+MODULES = ('main', 'editor', 'images', 'project', 'interface', 'export', 'video_import')
 BOOTSTRAP = r'''import os
 import runpy
 import sys
@@ -77,12 +78,12 @@ def unpack_runtime(data: bytes, target: Path) -> None:
                 with stream, output.open('xb') as destination:
                     shutil.copyfileobj(stream, destination)
     runtime = target / 'python'
-    for relative in ('python.exe', 'pythonw.exe', 'python312.dll',
+    for relative in ('python.exe', 'pythonw.exe', 'python3.dll', 'python312.dll',
                      'DLLs/_tkinter.pyd', 'DLLs/tcl86t.dll', 'DLLs/tk86t.dll',
                      'Lib/tkinter/__init__.py', 'tcl/tcl8.6/init.tcl',
                      'tcl/tk8.6/tk.tcl'):
         require((runtime / relative).is_file(), f'Runtime missing {relative}')
-    for relative in ('python.exe', 'pythonw.exe', 'python312.dll', 'DLLs/_tkinter.pyd'):
+    for relative in ('python.exe', 'pythonw.exe', 'python3.dll', 'python312.dll', 'DLLs/_tkinter.pyd'):
         check_pe((runtime / relative).read_bytes(), relative)
     require(not list(runtime.glob('*._pth')), 'Runtime ._pth would disable normal site-packages')
     licenses = [p for p in runtime.rglob('*')
@@ -90,29 +91,45 @@ def unpack_runtime(data: bytes, target: Path) -> None:
     require(bool(licenses), 'Runtime contains no license files')
 
 
-def unpack_pillow(data: bytes, runtime: Path) -> None:
+def unpack_wheel(data: bytes, runtime: Path, distribution: str,
+                 tag: str, required: tuple[str, ...]) -> None:
     site = runtime / 'Lib' / 'site-packages'
     with zipfile.ZipFile(io.BytesIO(data)) as wheel:
         names = wheel.namelist()
         require(len(names) == len(set(names)), 'Duplicate wheel entries')
-        metadata = 'pillow-12.2.0.dist-info/METADATA'
-        require(metadata in names, 'Expected Pillow 12.2.0 wheel')
-        wheel_info = wheel.read('pillow-12.2.0.dist-info/WHEEL').decode('utf-8')
-        require('Tag: cp312-cp312-win_amd64' in wheel_info, 'Wrong Pillow ABI/platform')
-        require(any('license' in n.lower() for n in names), 'Pillow license missing')
+        info = distribution + '.dist-info/'
+        require(info + 'METADATA' in names, f'Expected {distribution} wheel')
+        tags = wheel.read(info + 'WHEEL').decode('utf-8').splitlines()
+        require(f'Tag: {tag}' in tags, f'Wrong ABI/platform for {distribution}')
+        require(any(n.startswith(info) and 'license' in n.lower() and not n.endswith('/')
+                    for n in names), f'{distribution} license missing')
         for entry in wheel.infolist():
             p = member_path(entry.filename)
-            require(not (entry.external_attr >> 16) & 0o170000 == 0o120000,
+            require((entry.external_attr >> 16) & 0o170000 != 0o120000,
                     f'Wheel symlink: {entry.filename}')
-            require(not any(part.endswith('.data') for part in p.parts), 'Unexpected wheel .data')
+            # Both pinned wheels install directly into site-packages, with no
+            # startup .pth or wheel .data relocation. Reject unreviewed changes.
+            require(p.suffix.lower() != '.pth' and not any(
+                part.endswith('.data') for part in p.parts),
+                f'Unreviewed wheel startup/relocation: {entry.filename}')
             output = site.joinpath(*p.parts)
             if entry.is_dir():
                 output.mkdir(parents=True, exist_ok=True)
             else:
+                content = wheel.read(entry)
+                if p.suffix.lower() in ('.pyd', '.dll'):
+                    check_pe(content, entry.filename)
                 output.parent.mkdir(parents=True, exist_ok=True)
                 with output.open('xb') as destination:
-                    destination.write(wheel.read(entry))
-    require((site / 'PIL' / '_imaging.cp312-win_amd64.pyd').is_file(), 'Pillow extension missing')
+                    destination.write(content)
+    for relative in required:
+        require((site / relative).is_file(), f'{distribution} missing {relative}')
+    if distribution.startswith('av-'):
+        # av/__init__.py registers this adjacent directory with add_dll_directory.
+        libraries = site / 'av.libs'
+        for prefix in ('avcodec-', 'avdevice-', 'avfilter-', 'avformat-',
+                       'avutil-', 'swresample-', 'swscale-'):
+            require(any(libraries.glob(prefix + '*.dll')), f'Missing PyAV DLL {prefix}')
 
 
 def main() -> None:
@@ -124,6 +141,7 @@ def main() -> None:
     # Validate all inputs before creating any output.
     runtime_data = checked_file(args.cache / 'python.tar.gz', PYTHON_SHA)
     pillow_data = checked_file(args.cache / 'pillow.whl', PILLOW_SHA)
+    av_data = checked_file(args.cache / 'av.whl', AV_SHA)
     launcher = checked_file(args.distlib / 'w64.exe', LAUNCHER_SHA)
     check_pe(launcher, 'distlib/w64.exe')
     launcher_license = checked_file(args.distlib / 'LICENSE.txt')
@@ -137,13 +155,16 @@ def main() -> None:
         package = Path(scratch) / 'SheepSegmentation'
         package.mkdir()
         unpack_runtime(runtime_data, package)
-        unpack_pillow(pillow_data, package / 'python')
+        unpack_wheel(pillow_data, package / 'python', 'pillow-12.2.0',
+                     'cp312-cp312-win_amd64', ('PIL/_imaging.cp312-win_amd64.pyd',))
+        unpack_wheel(av_data, package / 'python', 'av-19.1.0',
+                     'cp312-abi3-win_amd64', ('av/__init__.py', 'av/_bundle.pyd'))
         (package / 'README.md').write_bytes(readme)
         licenses = package / 'licenses'
         licenses.mkdir()
         (licenses / 'distlib-LICENSE.txt').write_bytes(launcher_license)
         (licenses / 'launcher-LICENSE.txt').write_bytes(own_launcher_license)
-        # Runtime and Pillow license trees are retained in their original locations.
+        # Runtime, Pillow and PyAV license trees are retained in their original locations.
         application = io.BytesIO()
         with zipfile.ZipFile(application, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr('__main__.py', BOOTSTRAP)

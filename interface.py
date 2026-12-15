@@ -1,13 +1,32 @@
 """Local desktop interface for Sheep Segmentation."""
 from pathlib import Path
+from queue import Empty, Queue
+from threading import Event, Thread
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from editor import PolygonEditor
 from project import Project
 from export import export_coco
+from video_import import import_video
 
 STATUSES = {'new': 'Новый', 'draft': 'Черновик', 'accepted': 'Принят', 'negative': 'Нет овец'}
+
+
+def frame_label(frame):
+    """Use a compact source-video timecode while retaining original photo names."""
+    video = frame.get('video')
+    if not isinstance(video, dict):
+        return frame['name']
+    seconds, milliseconds = divmod(int(video['timestamp_ms']), 1000)
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f'{hours:02d}:{minutes:02d}:{seconds:02d}.{milliseconds:03d}'
+
+
+def frame_context(frame):
+    video = frame.get('video')
+    return f"{video['name']} · {frame_label(frame)}" if isinstance(video, dict) else frame['name']
 
 
 class Application:
@@ -17,6 +36,7 @@ class Application:
         self.index = None
         self.dirty = False
         self.loading = False
+        self._importing = False
         root.title('Sheep Segmentation · Разметка овец')
         width = min(1280, max(960, root.winfo_screenwidth() - 70))
         height = min(820, max(620, root.winfo_screenheight() - 100))
@@ -39,6 +59,7 @@ class Application:
         header = ttk.Frame(root, padding=(18, 10))
         header.pack(fill='x')
         ttk.Label(header, text='Sheep Segmentation', style='Title.TLabel').pack(side='left')
+        ttk.Button(header, text='Открыть видео', command=self.open_video).pack(side='right', padx=(8, 0))
         ttk.Button(header, text='Открыть проект', command=self.open_project).pack(side='right', padx=(8, 0))
         ttk.Button(header, text='Создать проект', command=self.create_project, style='Accent.TButton').pack(side='right')
         self.project_label = ttk.Label(root, text='Локальная разметка · одна овца — одна маска', padding=(18, 0, 18, 8))
@@ -134,7 +155,108 @@ class Application:
             return self.save('draft')
         return True
 
+    def open_video(self):
+        if self._importing or not self.confirm_leave():
+            return
+        source = filedialog.askopenfilename(
+            title='Открыть локальное видео', parent=self.root,
+            filetypes=[('Видео', '*.mp4 *.mov *.m4v *.avi *.mkv *.webm'), ('Все файлы', '*.*')])
+        if not source:
+            return
+        target = filedialog.askdirectory(title='Новая или пустая папка проекта из видео', parent=self.root, mustexist=False)
+        if not target:
+            return
+        value = simpledialog.askstring('Интервал кадров', 'Сохранять кадр каждые N секунд (0,1–3600):', initialvalue='1', parent=self.root)
+        if value is None:
+            return
+        try:
+            interval = float(value.strip().replace(',', '.'))
+            if not 0.1 <= interval <= 3600:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror('Неверный интервал', 'Укажите число от 0,1 до 3600 секунд.', parent=self.root)
+            return
+        size = simpledialog.askinteger('Размер кадра', 'Размер квадратного кадра: 512, 640 или 1024', initialvalue=640, parent=self.root)
+        if size is None:
+            return
+        if size not in (512, 640, 1024):
+            messagebox.showerror('Неверный размер', 'Выберите 512, 640 или 1024.', parent=self.root)
+            return
+        self._start_video_import(Path(source), Path(target), size, interval)
+
+    def _start_video_import(self, source, target, size, interval):
+        if self._importing:
+            return
+        self._importing = True
+        self._import_cancel = Event()
+        self._import_queue = Queue()
+        dialog = self._import_dialog = tk.Toplevel(self.root)
+        dialog.title('Импорт видео')
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        panel = ttk.Frame(dialog, padding=22)
+        panel.pack(fill='both', expand=True)
+        ttk.Label(panel, text='Извлекаем кадры из видео', font=('Segoe UI', 13, 'bold')).pack(anchor='w')
+        self._import_text = tk.StringVar(value='Подготовка видео…')
+        ttk.Label(panel, textvariable=self._import_text, width=48, padding=(0, 12)).pack(anchor='w')
+        self._import_bar = ttk.Progressbar(panel, mode='indeterminate', length=360)
+        self._import_bar.pack(fill='x', pady=(0, 12))
+        self._import_bar.start(15)
+        self._import_button = ttk.Button(panel, text='Отменить импорт', command=self._cancel_video_import)
+        self._import_button.pack(anchor='e')
+        dialog.protocol('WM_DELETE_WINDOW', self._cancel_video_import)
+        dialog.grab_set()
+        # Worker callbacks only write to a queue. All Tk access stays in after().
+        updates, cancelled = self._import_queue, self._import_cancel
+        def worker():
+            try:
+                result = import_video(source, target, size, interval,
+                                      progress=lambda count, seconds: updates.put(('progress', (count, seconds))),
+                                      cancelled=cancelled.is_set)
+                updates.put(('done', result))
+            except Exception as exc:
+                updates.put(('error', exc))
+        Thread(target=worker, name='video-import', daemon=True).start()
+        self.root.after(70, self._poll_video_import)
+
+    def _cancel_video_import(self):
+        if self._importing:
+            self._import_cancel.set()
+            self._import_text.set('Отмена… Дождитесь очистки временных файлов.')
+            self._import_button.configure(state='disabled')
+
+    def _poll_video_import(self):
+        if not self._importing:
+            return
+        while True:
+            try:
+                kind, value = self._import_queue.get_nowait()
+            except Empty:
+                self.root.after(70, self._poll_video_import)
+                return
+            if kind == 'progress':
+                if not self._import_cancel.is_set():
+                    count, seconds = value
+                    self._import_text.set(f'Кадров: {count} · позиция видео: {seconds:.1f} с')
+                continue
+            self._import_bar.stop()
+            self._import_dialog.grab_release()
+            self._import_dialog.destroy()
+            self._importing = False
+            if kind == 'done':
+                try:
+                    self.attach(value)
+                except Exception as exc:
+                    messagebox.showerror('Не удалось открыть проект из видео', str(exc), parent=self.root)
+            elif isinstance(value, InterruptedError):
+                self.status('Импорт видео отменён. Текущий проект сохранён.')
+            else:
+                messagebox.showerror('Не удалось импортировать видео', str(value), parent=self.root)
+            return
+
     def create_project(self):
+        if self._importing:
+            return
         if not self.confirm_leave():
             return
         source = filedialog.askdirectory(title='Папка исходных фотографий JPEG / PNG', parent=self.root)
@@ -160,6 +282,8 @@ class Application:
             self.root.configure(cursor='')
 
     def open_project(self):
+        if self._importing:
+            return
         if not self.confirm_leave():
             return
         target = filedialog.askdirectory(title='Открыть папку проекта', parent=self.root)
@@ -180,16 +304,22 @@ class Application:
         try:
             self.tree.delete(*self.tree.get_children())
             for i, frame in enumerate(project.frames):
-                self.tree.insert('', 'end', iid=str(i), values=(frame['name'], STATUSES.get(frame['status'], frame['status'])))
+                self.tree.insert('', 'end', iid=str(i), values=(frame_label(frame), STATUSES.get(frame['status'], frame['status'])))
             self.tree.selection_set('0')
         finally:
             self.loading = False
         self.project_label.configure(text=f'{project.root} · {project.size} × {project.size}')
         self.update_progress()
         self.update_caption()
-        self.status('Проект открыт. Обведите каждую овцу отдельной маской.')
+        first_frame = project.frames[0]
+        if isinstance(first_frame.get('video'), dict):
+            self.status(f'{frame_context(first_frame)} · {STATUSES[first_frame["status"]]}')
+        else:
+            self.status('Проект открыт. Обведите каждую овцу отдельной маской.')
 
     def select_frame(self, event=None):
+        if self._importing:
+            return
         selection = self.tree.selection()
         if self.loading or not selection:
             return
@@ -219,9 +349,11 @@ class Application:
         self.index, self.dirty = target, False
         self.restore_selection()
         self.update_caption()
-        self.status(f'{self.project.frames[target]["name"]} · {STATUSES[self.project.frames[target]["status"]]}')
+        self.status(f'{frame_context(self.project.frames[target])} · {STATUSES[self.project.frames[target]["status"]]}')
 
     def navigate(self, step):
+        if self._importing:
+            return 'break'
         if self.project is None or self.index is None:
             return 'break'
         target = self.index + step
@@ -230,6 +362,8 @@ class Application:
         return 'break'
 
     def save(self, status):
+        if self._importing:
+            return False
         if self.project is None or self.index is None:
             self.status('Сначала создайте или откройте проект.')
             return False
@@ -243,13 +377,15 @@ class Application:
             return False
         self.dirty = False
         frame = self.project.frames[self.index]
-        self.tree.item(str(self.index), values=(frame['name'], STATUSES[frame['status']]))
+        self.tree.item(str(self.index), values=(frame_label(frame), STATUSES[frame['status']]))
         self.update_caption()
         self.update_progress()
-        self.status(f'Сохранено: {frame["name"]} · {STATUSES[frame["status"]]}')
+        self.status(f'Сохранено: {frame_context(frame)} · {STATUSES[frame["status"]]}')
         return True
 
     def negative(self):
+        if self._importing:
+            return
         if self.project is None:
             return
         if self.editor.polygons or self.editor.pending:
@@ -267,6 +403,8 @@ class Application:
         self.progress_label.configure(text=f'Готово: {completed} / {len(self.project.frames)} кадров')
 
     def export(self):
+        if self._importing:
+            return
         if self.project is None:
             self.status('Сначала создайте или откройте проект.')
             return
@@ -282,5 +420,8 @@ class Application:
         self.status(f'Экспорт COCO: {path} · {frames} кадров, {masks} масок')
 
     def close(self):
+        if self._importing:
+            self._cancel_video_import()
+            return
         if self.confirm_leave():
             self.root.destroy()

@@ -12,7 +12,9 @@ def prepare_image(source: Path, original: Path, fixed: Path, size: int) -> dict:
     """Apply EXIF orientation, fit into a square and record the actual transform."""
     if size not in SIZES:
         raise ValueError("Размер кадра должен быть 512, 640 или 1024.")
-    shutil.copyfile(source, original)
+    # Video extraction writes directly into our private images_original staging directory.
+    if source.resolve() != original.resolve():
+        shutil.copyfile(source, original)
     try:
         with Image.open(original) as raw:
             if raw.format not in ("JPEG", "PNG"):
