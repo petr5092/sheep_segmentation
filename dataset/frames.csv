@@ -1,0 +1,31 @@
+﻿project;export_id;video;frame_index;time_ms;timecode;masks;vertices;review;annotation;preview
+01-Pasture;000001;Flock.webm;0;0;00:00:00.000;10;287;Перекрытия в стаде;annotations/000000000000ms_f000000000.json;exports/PNG/visualizations/000001.png
+01-Pasture;000002;Flock.webm;30;1001;00:00:01.001;10;296;Перекрытия в стаде;annotations/000000001001ms_f000000030.json;exports/PNG/visualizations/000002.png
+01-Pasture;000003;Flock.webm;60;2002;00:00:02.002;11;320;Перекрытия в стаде;annotations/000000002002ms_f000000060.json;exports/PNG/visualizations/000003.png
+01-Pasture;000004;Flock.webm;90;3003;00:00:03.003;10;310;Перекрытия в стаде;annotations/000000003003ms_f000000090.json;exports/PNG/visualizations/000004.png
+01-Pasture;000005;Flock.webm;120;4004;00:00:04.004;10;312;Перекрытия в стаде;annotations/000000004004ms_f000000120.json;exports/PNG/visualizations/000005.png
+01-Pasture;000006;Flock.webm;150;5005;00:00:05.005;11;332;Перекрытия в стаде;annotations/000000005005ms_f000000150.json;exports/PNG/visualizations/000006.png
+01-Pasture;000007;Flock.webm;179;6006;00:00:06.006;12;371;Перекрытия в стаде;annotations/000000006006ms_f000000179.json;exports/PNG/visualizations/000007.png
+01-Pasture;000008;Flock.webm;209;7007;00:00:07.007;12;346;Перекрытия в стаде;annotations/000000007007ms_f000000209.json;exports/PNG/visualizations/000008.png
+01-Pasture;000009;Flock.webm;239;8008;00:00:08.008;12;344;Перекрытия в стаде;annotations/000000008008ms_f000000239.json;exports/PNG/visualizations/000009.png
+01-Pasture;000010;Flock.webm;269;9009;00:00:09.009;12;352;Перекрытия в стаде;annotations/000000009009ms_f000000269.json;exports/PNG/visualizations/000010.png
+01-Pasture;000011;Flock.webm;299;10010;00:00:10.010;11;291;Перекрытия в стаде;annotations/000000010010ms_f000000299.json;exports/PNG/visualizations/000011.png
+01-Pasture;000012;Flock.webm;329;11011;00:00:11.011;14;374;Перекрытия в стаде;annotations/000000011011ms_f000000329.json;exports/PNG/visualizations/000012.png
+01-Pasture;000013;Flock.webm;359;12012;00:00:12.012;12;329;Перекрытия в стаде;annotations/000000012012ms_f000000359.json;exports/PNG/visualizations/000013.png
+01-Pasture;000014;Flock.webm;389;13013;00:00:13.013;13;324;Перекрытия в стаде;annotations/000000013013ms_f000000389.json;exports/PNG/visualizations/000014.png
+01-Pasture;000015;Flock.webm;419;14014;00:00:14.014;13;387;Перекрытия в стаде;annotations/000000014014ms_f000000419.json;exports/PNG/visualizations/000015.png
+02-Under-tree;000001;Sheep.webm;0;0;00:00:00.000;3;195;Ствол и обрезка по краю;annotations/000000000000ms_f000000000.json;exports/PNG/visualizations/000001.png
+02-Under-tree;000002;Sheep.webm;90;3003;00:00:03.003;3;205;Ствол и обрезка по краю;annotations/000000003003ms_f000000090.json;exports/PNG/visualizations/000002.png
+02-Under-tree;000003;Sheep.webm;180;6006;00:00:06.006;3;209;Ствол и обрезка по краю;annotations/000000006006ms_f000000180.json;exports/PNG/visualizations/000003.png
+02-Under-tree;000004;Sheep.webm;270;9009;00:00:09.009;3;223;Ствол и обрезка по краю;annotations/000000009009ms_f000000270.json;exports/PNG/visualizations/000004.png
+02-Under-tree;000005;Sheep.webm;360;12012;00:00:12.012;3;222;Ствол и обрезка по краю;annotations/000000012012ms_f000000360.json;exports/PNG/visualizations/000005.png
+02-Under-tree;000006;Sheep.webm;450;15014;00:00:15.014;3;213;Ствол и обрезка по краю;annotations/000000015014ms_f000000450.json;exports/PNG/visualizations/000006.png
+02-Under-tree;000007;Sheep.webm;540;18018;00:00:18.018;3;216;Ствол и обрезка по краю;annotations/000000018018ms_f000000540.json;exports/PNG/visualizations/000007.png
+02-Under-tree;000008;Sheep.webm;630;21021;00:00:21.021;3;221;Ствол и обрезка по краю;annotations/000000021021ms_f000000630.json;exports/PNG/visualizations/000008.png
+02-Under-tree;000009;Sheep.webm;720;24024;00:00:24.024;3;96;Пересвет и дальний план;annotations/000000024024ms_f000000720.json;exports/PNG/visualizations/000009.png
+02-Under-tree;000010;Sheep.webm;810;27027;00:00:27.027;3;72;Пересвет и дальний план;annotations/000000027027ms_f000000810.json;exports/PNG/visualizations/000010.png
+03-Fence;000001;Grazing.webm;0;0;00:00:00.000;11;149;Дальний план и ветки;annotations/000000000000ms_f000000000.json;exports/PNG/visualizations/000001.png
+03-Fence;000002;Grazing.webm;60;2002;00:00:02.002;11;143;Дальний план и ветки;annotations/000000002002ms_f000000060.json;exports/PNG/visualizations/000002.png
+03-Fence;000003;Grazing.webm;120;4004;00:00:04.004;11;140;Дальний план и ветки;annotations/000000004004ms_f000000120.json;exports/PNG/visualizations/000003.png
+03-Fence;000004;Grazing.webm;180;6006;00:00:06.006;11;145;Дальний план и ветки;annotations/000000006006ms_f000000180.json;exports/PNG/visualizations/000004.png
+03-Fence;000005;Grazing.webm;240;8008;00:00:08.008;11;145;Дальний план и ветки;annotations/000000008008ms_f000000240.json;exports/PNG/visualizations/000005.png

@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "size": 1024,
+  "frames": [
+    {
+      "name": "Sheep_000000000000ms_f000000000.png",
+      "original": "images_original/000000000000ms_f000000000.png",
+      "fixed": "images_fixed/000000000000ms_f000000000.png",
+      "annotation": "annotations/000000000000ms_f000000000.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 0,
+        "frame_index": 0,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000003003ms_f000000090.png",
+      "original": "images_original/000000003003ms_f000000090.png",
+      "fixed": "images_fixed/000000003003ms_f000000090.png",
+      "annotation": "annotations/000000003003ms_f000000090.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 3003,
+        "frame_index": 90,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000006006ms_f000000180.png",
+      "original": "images_original/000000006006ms_f000000180.png",
+      "fixed": "images_fixed/000000006006ms_f000000180.png",
+      "annotation": "annotations/000000006006ms_f000000180.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 6006,
+        "frame_index": 180,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000009009ms_f000000270.png",
+      "original": "images_original/000000009009ms_f000000270.png",
+      "fixed": "images_fixed/000000009009ms_f000000270.png",
+      "annotation": "annotations/000000009009ms_f000000270.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 9009,
+        "frame_index": 270,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000012012ms_f000000360.png",
+      "original": "images_original/000000012012ms_f000000360.png",
+      "fixed": "images_fixed/000000012012ms_f000000360.png",
+      "annotation": "annotations/000000012012ms_f000000360.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 12012,
+        "frame_index": 360,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000015014ms_f000000450.png",
+      "original": "images_original/000000015014ms_f000000450.png",
+      "fixed": "images_fixed/000000015014ms_f000000450.png",
+      "annotation": "annotations/000000015014ms_f000000450.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 15014,
+        "frame_index": 450,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000018018ms_f000000540.png",
+      "original": "images_original/000000018018ms_f000000540.png",
+      "fixed": "images_fixed/000000018018ms_f000000540.png",
+      "annotation": "annotations/000000018018ms_f000000540.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 18018,
+        "frame_index": 540,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000021021ms_f000000630.png",
+      "original": "images_original/000000021021ms_f000000630.png",
+      "fixed": "images_fixed/000000021021ms_f000000630.png",
+      "annotation": "annotations/000000021021ms_f000000630.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 21021,
+        "frame_index": 630,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000024024ms_f000000720.png",
+      "original": "images_original/000000024024ms_f000000720.png",
+      "fixed": "images_fixed/000000024024ms_f000000720.png",
+      "annotation": "annotations/000000024024ms_f000000720.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 24024,
+        "frame_index": 720,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Sheep_000000027027ms_f000000810.png",
+      "original": "images_original/000000027027ms_f000000810.png",
+      "fixed": "images_fixed/000000027027ms_f000000810.png",
+      "annotation": "annotations/000000027027ms_f000000810.json",
+      "source_size": [
+        1280,
+        720
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.8,
+        0.8
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Sheep.webm",
+        "timestamp_ms": 27027,
+        "frame_index": 810,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,531 @@
+{
+  "version": 1,
+  "size": 1024,
+  "frames": [
+    {
+      "name": "Flock_000000000000ms_f000000000.png",
+      "original": "images_original/000000000000ms_f000000000.png",
+      "fixed": "images_fixed/000000000000ms_f000000000.png",
+      "annotation": "annotations/000000000000ms_f000000000.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 0,
+        "frame_index": 0,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000001001ms_f000000030.png",
+      "original": "images_original/000000001001ms_f000000030.png",
+      "fixed": "images_fixed/000000001001ms_f000000030.png",
+      "annotation": "annotations/000000001001ms_f000000030.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 1001,
+        "frame_index": 30,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000002002ms_f000000060.png",
+      "original": "images_original/000000002002ms_f000000060.png",
+      "fixed": "images_fixed/000000002002ms_f000000060.png",
+      "annotation": "annotations/000000002002ms_f000000060.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 2002,
+        "frame_index": 60,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000003003ms_f000000090.png",
+      "original": "images_original/000000003003ms_f000000090.png",
+      "fixed": "images_fixed/000000003003ms_f000000090.png",
+      "annotation": "annotations/000000003003ms_f000000090.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 3003,
+        "frame_index": 90,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000004004ms_f000000120.png",
+      "original": "images_original/000000004004ms_f000000120.png",
+      "fixed": "images_fixed/000000004004ms_f000000120.png",
+      "annotation": "annotations/000000004004ms_f000000120.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 4004,
+        "frame_index": 120,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000005005ms_f000000150.png",
+      "original": "images_original/000000005005ms_f000000150.png",
+      "fixed": "images_fixed/000000005005ms_f000000150.png",
+      "annotation": "annotations/000000005005ms_f000000150.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 5005,
+        "frame_index": 150,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000006006ms_f000000179.png",
+      "original": "images_original/000000006006ms_f000000179.png",
+      "fixed": "images_fixed/000000006006ms_f000000179.png",
+      "annotation": "annotations/000000006006ms_f000000179.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 6006,
+        "frame_index": 179,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000007007ms_f000000209.png",
+      "original": "images_original/000000007007ms_f000000209.png",
+      "fixed": "images_fixed/000000007007ms_f000000209.png",
+      "annotation": "annotations/000000007007ms_f000000209.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 7007,
+        "frame_index": 209,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000008008ms_f000000239.png",
+      "original": "images_original/000000008008ms_f000000239.png",
+      "fixed": "images_fixed/000000008008ms_f000000239.png",
+      "annotation": "annotations/000000008008ms_f000000239.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 8008,
+        "frame_index": 239,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000009009ms_f000000269.png",
+      "original": "images_original/000000009009ms_f000000269.png",
+      "fixed": "images_fixed/000000009009ms_f000000269.png",
+      "annotation": "annotations/000000009009ms_f000000269.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 9009,
+        "frame_index": 269,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000010010ms_f000000299.png",
+      "original": "images_original/000000010010ms_f000000299.png",
+      "fixed": "images_fixed/000000010010ms_f000000299.png",
+      "annotation": "annotations/000000010010ms_f000000299.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 10010,
+        "frame_index": 299,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000011011ms_f000000329.png",
+      "original": "images_original/000000011011ms_f000000329.png",
+      "fixed": "images_fixed/000000011011ms_f000000329.png",
+      "annotation": "annotations/000000011011ms_f000000329.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 11011,
+        "frame_index": 329,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000012012ms_f000000359.png",
+      "original": "images_original/000000012012ms_f000000359.png",
+      "fixed": "images_fixed/000000012012ms_f000000359.png",
+      "annotation": "annotations/000000012012ms_f000000359.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 12012,
+        "frame_index": 359,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000013013ms_f000000389.png",
+      "original": "images_original/000000013013ms_f000000389.png",
+      "fixed": "images_fixed/000000013013ms_f000000389.png",
+      "annotation": "annotations/000000013013ms_f000000389.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 13013,
+        "frame_index": 389,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    },
+    {
+      "name": "Flock_000000014014ms_f000000419.png",
+      "original": "images_original/000000014014ms_f000000419.png",
+      "fixed": "images_fixed/000000014014ms_f000000419.png",
+      "annotation": "annotations/000000014014ms_f000000419.json",
+      "source_size": [
+        1920,
+        1080
+      ],
+      "resized_size": [
+        1024,
+        576
+      ],
+      "scale": [
+        0.5333333333333333,
+        0.5333333333333333
+      ],
+      "offset": [
+        0,
+        224
+      ],
+      "bounds": [
+        0,
+        224,
+        1023,
+        799
+      ],
+      "video": {
+        "name": "Flock.webm",
+        "timestamp_ms": 14014,
+        "frame_index": 419,
+        "timestamp_source": "pts",
+        "rotation_degrees": 0.0
+      }
+    }
+  ]
+}
