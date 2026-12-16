@@ -1,5 +1,6 @@
 """Local desktop interface for Sheep Segmentation."""
 from pathlib import Path
+import os
 from queue import Empty, Queue
 from threading import Event, Thread
 import tkinter as tk
@@ -14,8 +15,12 @@ from video_import import import_video
 STATUSES = {'new': 'Новый', 'draft': 'Черновик', 'accepted': 'Принят', 'negative': 'Нет овец'}
 
 
-def frame_label(frame):
-    """Use a compact source-video timecode while retaining original photo names."""
+def frame_label(frame, index=None):
+    """Show scene numbers in bundled demos and ordinary video timecodes elsewhere."""
+    if index is not None:
+        for prefix, scene in [('01-Pasture · ', 'Пастбище'), ('02-Under-tree · ', 'У дерева'), ('03-Fence · ', 'Ограда')]:
+            if frame['name'].startswith(prefix):
+                return f'{index + 1:02d} · {scene}'
     video = frame.get('video')
     if not isinstance(video, dict):
         return frame['name']
@@ -33,6 +38,7 @@ def frame_context(frame):
 class Application:
     def __init__(self, root):
         self.root, self.project, self.index = root, None, None
+        self.startup_manager = None
         self.dirty = self.loading = self._importing = False
         self._syncing_objects = False
         self._icons = []
@@ -54,15 +60,19 @@ class Application:
         style.configure('Treeview.Heading', font=('Segoe UI', 9, 'bold'), padding=4)
         style.map('Treeview', background=[('selected', '#cce8d6')], foreground=[('selected', '#14532d')])
         style.configure('Horizontal.TProgressbar', background='#16a34a', troughcolor='#e1e9e4', borderwidth=0)
+        from startup import bundled_directory
+        has_demo = (bundled_directory() / 'demo/project.json').is_file()
         menu = tk.Menu(root)
         root.configure(menu=menu)
         for title, commands in (
-            ('Файл', [('Создать из фотографий…', self.create_project), ('Открыть проект…', self.open_project), ('Открыть видео…', self.open_video), ('Сохранить черновик', lambda: self.save('draft')), ('Просмотр разметки', self.open_gallery), ('Экспорт COCO…', lambda: self.export('COCO')), ('Экспорт YOLO Segmentation…', lambda: self.export('YOLO Segmentation')), ('Экспорт PNG с разметкой…', lambda: self.export('PNG с разметкой')), ('Выход', self.close)]),
+            ('Файл', [('Создать из фотографий…', self.create_project), ('Открыть проект…', self.open_project), ('Открыть видео…', self.open_video), ('Сохранить черновик', lambda: self.save('draft')), ('Просмотр разметки', self.open_gallery), ('Открыть демонстрацию', self.open_demo), ('Папка текущего проекта', self.open_project_folder), ('Экспорт COCO…', lambda: self.export('COCO')), ('Экспорт YOLO Segmentation…', lambda: self.export('YOLO Segmentation')), ('Экспорт PNG с разметкой…', lambda: self.export('PNG с разметкой')), ('Выход', self.close)]),
             ('Правка', [('Создать полигон (W)', lambda: self.set_mode('draw')), ('Редактировать (E)', lambda: self.set_mode('select')), ('Отменить вершину (Ctrl+Z)', lambda: self.editor.undo_point()), ('Удалить маску (Delete)', lambda: self.editor.delete_selected())]),
             ('Вид', [('Вписать фотографию', lambda: self.editor.reset_view()), ('Увеличить', lambda: self.editor.zoom_by(1.2)), ('Уменьшить', lambda: self.editor.zoom_by(1 / 1.2))]),
-            ('Помощь', [('Управление', self.show_help)])):
+            ('Помощь', [('Управление', self.show_help), ('Первый запуск', self.show_quickstart)])):
             submenu = tk.Menu(menu, tearoff=False)
             for label, command in commands:
+                if label == 'Открыть демонстрацию' and not has_demo:
+                    continue
                 submenu.add_command(label=label, command=command)
             menu.add_cascade(label=title, menu=submenu)
         self.message = tk.StringVar(value='Меню Файл: открыть проект, создать из фотографий или открыть видео.')
@@ -443,7 +453,7 @@ class Application:
         try:
             self.tree.delete(*self.tree.get_children())
             for i, frame in enumerate(project.frames):
-                self.tree.insert('', 'end', iid=str(i), values=(frame_label(frame), STATUSES.get(frame['status'], frame['status'])))
+                self.tree.insert('', 'end', iid=str(i), values=(frame_label(frame, i), STATUSES.get(frame['status'], frame['status'])))
             self.tree.selection_set('0')
         finally:
             self.loading = False
@@ -455,6 +465,8 @@ class Application:
             self.status(f'{frame_context(first_frame)} · {STATUSES[first_frame["status"]]}')
         else:
             self.status('Проект открыт. Обведите каждую овцу отдельной маской.')
+
+        self.remember_session()
 
     def select_frame(self, event=None):
         if self._importing:
@@ -489,6 +501,7 @@ class Application:
         self.restore_selection()
         self.update_caption()
         self.status(f'{frame_context(self.project.frames[target])} · {STATUSES[self.project.frames[target]["status"]]}')
+        self.remember_session()
         return True
 
     def navigate(self, step):
@@ -517,7 +530,7 @@ class Application:
             return False
         self.dirty = False
         frame = self.project.frames[self.index]
-        self.tree.item(str(self.index), values=(frame_label(frame), STATUSES[frame['status']]))
+        self.tree.item(str(self.index), values=(frame_label(frame, self.index), STATUSES[frame['status']]))
         self.update_caption()
         self.update_progress()
         self.status(f'Сохранено: {frame_context(frame)} · {STATUSES[frame["status"]]}')
@@ -592,6 +605,58 @@ class Application:
             note = 'Черновики и новые кадры не включены.'
         messagebox.showinfo(f'{name} готов', f'Папка экспорта:\n{path}\n\nКадров: {frames}\nМасок овец: {masks}\n\n{note}', parent=self.root)
         self.status(f'Экспорт {name}: {path} · {frames} кадров, {masks} масок')
+
+    def remember_session(self):
+        if self.startup_manager is not None and self.project is not None:
+            try:
+                self.startup_manager.remember(self.project, self.index)
+            except (OSError, ValueError) as exc:
+                self.status(f'Не удалось запомнить последний проект: {exc}')
+
+    def open_demo(self):
+        if self._importing or not self.confirm_leave():
+            return
+        if self.startup_manager is None:
+            self.status('Демонстрация доступна в автономной сборке с учебными кадрами.')
+            return
+        try:
+            project = self.startup_manager.demo_project()
+            self.attach(project)
+            self.load_frame(min(19, len(project.frames) - 1))
+            self.set_mode('select')
+            self.status(f'{frame_label(project.frames[self.index], self.index)} · {frame_context(project.frames[self.index])}')
+        except (OSError, ValueError) as exc:
+            messagebox.showerror('Не удалось открыть демонстрацию', str(exc), parent=self.root)
+
+    def open_project_folder(self):
+        if self.project is None:
+            self.status('Сначала откройте проект.')
+            return
+        if hasattr(os, 'startfile'):
+            try:
+                os.startfile(str(self.project.root))
+            except OSError as exc:
+                messagebox.showerror('Не удалось открыть папку', str(exc), parent=self.root)
+        else:
+            messagebox.showinfo('Папка проекта', str(self.project.root), parent=self.root)
+
+    def show_quickstart(self):
+        from startup import bundled_directory
+        try:
+            text = (bundled_directory() / 'QUICKSTART.txt').read_text(encoding='utf-8-sig')
+        except OSError:
+            self.show_help()
+            return
+        window = tk.Toplevel(self.root)
+        window.title('Первый запуск')
+        window.geometry('760x560')
+        box = tk.Text(window, wrap='word', padx=15, pady=15, font=('Segoe UI', 11))
+        scrollbar = ttk.Scrollbar(window, command=box.yview)
+        scrollbar.pack(side='right', fill='y')
+        box.configure(yscrollcommand=scrollbar.set)
+        box.pack(fill='both', expand=True)
+        box.insert('1.0', text)
+        box.configure(state='disabled')
 
     def close(self):
         if self._importing:

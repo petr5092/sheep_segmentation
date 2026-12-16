@@ -16,7 +16,7 @@ PYTHON_SHA = '7e10570ab4d0c7b21560f86ddf8b2214f4192a9ec4428c57b8250adab68755cd'
 PILLOW_SHA = '7f84204dee22a783350679a0333981df803dac21a0190d706a50475e361c93f5'
 AV_SHA = '08f65c244f6101d295d0562d7fccec842322c6835559054408d5a07a47b85bd7'
 LAUNCHER_SHA = '7a319ffaba23a017d7b1e18ba726ba6c54c53d6446db55f92af53c279894f8ad'
-MODULES = ('main', 'editor', 'images', 'project', 'interface', 'export', 'video_import', 'gallery')
+MODULES = ('main', 'editor', 'images', 'project', 'interface', 'export', 'video_import', 'gallery', 'startup')
 BOOTSTRAP = r'''import os
 import runpy
 import sys
